@@ -1,4 +1,4 @@
-# Copilot instructions (stationeers_IC10)
+# AI agent instructions (stationeers_IC10)
 
 This repo is a **paste-ready IC10 script library** plus **stdlib-only Python tools**.
 Start with `README.md`, then `scripts/README.md` and `modular scripts/README.md`.
@@ -50,3 +50,17 @@ Start with `README.md`, then `scripts/README.md` and `modular scripts/README.md`
   - `python tools/wiki_import.py https://stationeers-wiki.com/Pipe_Analyzer`
   - Section import supported: `.../Sensors#Gas_Sensor`
 - Keep outputs paste-ready `.ic10`; avoid opportunistic renames; if scope is unclear between tooling/catalog vs gameplay IC10, preserve existing IC10 patterns and call out paste-limit impact.
+
+## Engineering scope and evidence
+
+- Inspect the implementation, tests, current diff and relevant open issues/PRs before changing code. Preserve unrelated work and report when GitHub is unavailable.
+- Keep one owner for each policy or operation. Search for reusable helpers before adding code; combine real duplication and remove superseded implementations without breaking public contracts.
+- Make only the requested change and necessary tests/docs. Prefer one logical change per PR; around 400 changed lines is a review signal, not a hard limit. Explain larger reviewable stages first.
+- Add a regression test that fails before a bug fix where the available tooling permits; new behaviour needs verification. Never weaken assertions, hide failures or invent test results.
+- Review the entire diff. Record exact commands, source identity, environment, actual pass/fail/ignored/skipped counts where available, missing coverage and a readiness verdict. A successful build or static check alone is not functional verification.
+- Commit, push, publish or open/merge PRs only within the user's authorisation. Do not make live system changes to prove a fix.
+- Record durable discoveries and decisions in the handoff; avoid duplicating existing contracts, and keep user documentation consistent with visible behaviour.
+
+Trace the actual IC10 loop and register/alias lifetimes, device availability, name/prefab matching, units, thresholds and yield paths. For master/worker changes, verify the entire command/status handshake, initialisation, stale data and missing-device recovery. Prefer simple shared patterns, but never combine independent chips merely to reduce duplication or exceed paste limits. Update player setup alongside wiring changes.
+
+Read [testing](docs/testing.md) and [handoff](docs/handoff.md) before changing or verifying behaviour. Preserve all existing project-specific contracts and checks.
