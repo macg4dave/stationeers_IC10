@@ -203,3 +203,25 @@ behaviour broke (`"analyzer error forces OFF"`).
 - Claim a script works in-game because lint and tests pass.
 - Overwrite `*.free_ingots.ic10` by hand: they are generated
   (`cargo run -- emit free_ingots`).
+
+## Engineering scope and evidence
+
+- Inspect the implementation, tests, current diff and relevant open issues/PRs before
+  changing code. Preserve unrelated work and report when GitHub is unavailable.
+- Keep one owner for each policy or operation. Search for reusable helpers before adding
+  code; combine real duplication and remove superseded implementations without breaking
+  public contracts.
+- Make only the requested change and necessary tests/docs. Prefer one logical change per
+  PR; around 400 changed lines is a review signal, not a hard limit. Explain larger
+  reviewable stages first.
+- Never weaken assertions, hide failures or invent test results.
+- Review the entire diff. Record exact commands, source identity, environment, actual
+  pass/fail/ignored counts, missing coverage and a readiness verdict. A successful build
+  or static check alone is not functional verification.
+- Commit, push, publish or open/merge PRs only within the user's authorisation. Do not
+  make live system changes to prove a fix.
+- Record durable discoveries and decisions in the handoff; avoid duplicating existing
+  contracts, and keep user documentation consistent with visible behaviour.
+
+Read [testing](docs/testing.md) and [handoff](docs/handoff.md) before changing or
+verifying behaviour.
