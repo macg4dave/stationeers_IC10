@@ -31,7 +31,7 @@ in `tests/standalone.rs` passes (simulated, not an in-game test).
 | --- | --- | --- | --- |
 | `room_heater_hold_20c/` | Every Wall Heater on the network on below 20 °C, off above 22 °C | Prefab | yes |
 | `pipe_heater_hold_20c/` | Pipe Heater on below 20 °C, off above 22 °C | Pins | yes |
-| `air_conditioner_hold_25c/` | Air Conditioner kept on at a 25 °C target (chip in the AC) | db | yes |
+| `air_conditioner_hold_25c/` | Air Conditioner kept on at a 25 °C target; off on fire or waste over-pressure (chip in the AC) | db | yes |
 | `room_cooler_and_steam_vent/` | Wall Cooler above 30 °C; Active Vent runs while there is no steam | Pins | yes |
 | `room_door_open_when_hot/` | Glass Door opens above 30 °C, closes below 28 °C | Pins | yes |
 | `airlock_doors_auto_close/` | Any of 3 airlock doors closes within 1 s; vents `AIRLOCK_VENT` turn on | Pins + names | yes |

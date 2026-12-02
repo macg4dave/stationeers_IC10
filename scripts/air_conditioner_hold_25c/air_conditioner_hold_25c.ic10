@@ -1,13 +1,21 @@
 # air_conditioner_hold_25c - keeps an Air Conditioner running at 25C
 # Put this chip INSIDE the Air Conditioner: db = the Air Conditioner.
-# Writes Setting (Kelvin), Mode=1 (Active) and On=1, only when they differ.
+# Writes Setting (Kelvin, +-0.5K), Mode and On=1, only on change.
+# Mode=0 (Idle) on fire, or waste pipe over MAX_KPA until below ON_KPA.
+# Never writes On=0: the chip stops when its own AC is off.
 
 alias ac db
 alias cur r0
 alias target r1
+alias want r2
+alias hot r3
+alias kpa r4
 
 define TARGET_C 25
 define MODE_ACTIVE 1
+define MODE_IDLE 0
+define MAX_KPA 50000
+define ON_KPA 45000
 
 add target TARGET_C 273.15
 
@@ -15,12 +23,26 @@ main:
 yield
 bdns db main
 l cur ac Setting
-beq cur target mode_chk
+sub cur cur target
+abs cur cur
+blt cur 0.5 mode_chk
 s ac Setting target
 mode_chk:
+l kpa ac PressureOutput2
+sgt r5 kpa MAX_KPA
+or hot hot r5
+sge r5 kpa ON_KPA
+and hot hot r5
+l r5 ac CombustionInput
+l r6 ac CombustionOutput
+or r5 r5 r6
+l r6 ac CombustionOutput2
+or r5 r5 r6
+or r5 r5 hot
+select want r5 MODE_IDLE MODE_ACTIVE
 l cur ac Mode
-beq cur MODE_ACTIVE on_chk
-s ac Mode MODE_ACTIVE
+beq cur want on_chk
+s ac Mode want
 on_chk:
 l cur ac On
 bnez cur main

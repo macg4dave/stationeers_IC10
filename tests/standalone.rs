@@ -72,15 +72,81 @@ fn room_heater_hold_20c() {
     assert!(other.writes_of("On").is_empty(), "other devices are left alone");
 }
 
+/// Waste pipe pressure and fire flags an Air Conditioner reports.
+const AC_GAS: [(&str, f64); 4] = [
+    ("PressureOutput2", 1000.0),
+    ("CombustionInput", 0.0),
+    ("CombustionOutput", 0.0),
+    ("CombustionOutput2", 0.0),
+];
+
 #[test]
 fn air_conditioner_hold_25c() {
-    let ac = switchable(&[]);
+    let ac = switchable(&AC_GAS);
     let mut c = Chip::new(script("air_conditioner_hold_25c")).pin("db", &ac);
     c.go(4);
     assert!((ac.get("Setting") - (25.0 + K)).abs() < 1e-9);
     assert_eq!(read(&ac, &["Mode", "On"]), [1.0, 1.0]);
     c.go(10);
     assert_eq!(ac.borrow().writes.len(), 3, "no repeated writes once settled");
+}
+
+/// An AC that stores `Setting` as a whole number (the catalog types it `integer`).
+struct RoundingAc(Device);
+
+impl Logic for RoundingAc {
+    fn device(&self) -> &Device {
+        &self.0
+    }
+    fn device_mut(&mut self) -> &mut Device {
+        &mut self.0
+    }
+    fn write(&mut self, f: &str, v: f64, tick: u64) -> bool {
+        let v = if f == "Setting" { v.round() } else { v };
+        self.0.write_field(f, v, tick)
+    }
+}
+
+#[test]
+fn air_conditioner_hold_25c_rounded_setting() {
+    let mut d = Device::new(&[("On", 0.0), ("Mode", 0.0), ("Setting", 0.0)]);
+    d.fields.extend(fields(&AC_GAS));
+    let ac = share(RoundingAc(d));
+    let mut c = Chip::new(script("air_conditioner_hold_25c")).pin("db", &ac);
+    c.go(14);
+    assert_eq!(ac.writes_of("Setting"), [298.0], "a rounded Setting is not rewritten every tick");
+}
+
+#[test]
+fn air_conditioner_hold_25c_waste_and_fire() {
+    let ac = switchable(&AC_GAS);
+    let mut c = Chip::new(script("air_conditioner_hold_25c")).pin("db", &ac);
+    for (kpa, want, why) in [
+        (1000.0, 1.0, "normal waste pressure runs"),
+        (21000.0, 1.0, "20 MPa waste pipe still runs"),
+        (51000.0, 0.0, "waste pipe over 50000 kPa idles the AC"),
+        (47000.0, 0.0, "45000..50000 kPa band holds idle"),
+        (44000.0, 1.0, "active again below 45000 kPa"),
+        (47000.0, 1.0, "45000..50000 kPa band holds active"),
+    ] {
+        ac.set("PressureOutput2", kpa);
+        c.go(4);
+        assert_eq!(ac.get("Mode"), want, "{why}");
+    }
+    ac.set("PressureOutput2", 1000.0);
+    for (f, _) in &AC_GAS[1..] {
+        ac.set(f, 1.0);
+        c.go(4);
+        assert_eq!(ac.get("Mode"), 0.0, "{f} idles the AC");
+        ac.set(f, 0.0);
+        c.go(4);
+        assert_eq!(ac.get("Mode"), 1.0, "active again after {f} clears");
+    }
+    assert_eq!(
+        ac.writes_of("On"),
+        [1.0],
+        "On is never written 0: the chip in the AC stops when the AC is off"
+    );
 }
 
 #[test]

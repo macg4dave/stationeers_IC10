@@ -159,7 +159,7 @@ needs an in-game re-test; the column says what to look at first.
 | --- | --- | --- | --- | --- |
 | room_heater_hold_20c | 20/22 °C band, no-reading → off, all Wall Heaters by type | pass | pass | every heater on the network cycles once across 20–22 °C |
 | pipe_heater_hold_20c | 20/22 °C band, empty pipe → off | pass | pass | same |
-| air_conditioner_hold_25c | tidy only | pass | pass | AC holds 25 °C (S6) |
+| air_conditioner_hold_25c | rounding-safe Setting compare; waste over-pressure + fire stop | pass | pass | AC holds 25 °C (S6); idles (Mode 0) on fire / waste over 50000 kPa and runs again after. In-game 2026-12-02: writing On 0 stopped the AC for good (chip in its slot stops) |
 | room_cooler_and_steam_vent | cooler 28/30 °C band, steam band | pass | pass | cooler and vent both switch |
 | room_door_open_when_hot | 28/30 °C band | pass | pass | door opens > 30, closes < 28 |
 | furnace_heat_pipe_below_20c | 20/22 °C band, error → off, subroutine | pass | pass | heating starts and stops (S5) |
