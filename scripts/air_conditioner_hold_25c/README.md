@@ -27,8 +27,8 @@ Edit the `define` lines at the top of `air_conditioner_hold_25c.ic10`.
 | `TARGET_C` | `25` | Target temperature (°C) |
 | `MODE_ACTIVE` | `1` | Mode value that runs the AC |
 | `MODE_IDLE` | `0` | Mode value that stops the AC |
-| `MAX_KPA` | `50000` | AC stops above this waste-pipe pressure (kPa) |
-| `ON_KPA` | `45000` | AC restarts below this waste-pipe pressure (kPa) |
+| `MAX_KPA` | `60000` | AC stops above this waste-pipe pressure (kPa) |
+| `ON_KPA` | `55000` | AC restarts below this waste-pipe pressure (kPa) |
 
 ## Setup
 
@@ -39,12 +39,13 @@ Edit the `define` lines at the top of `air_conditioner_hold_25c.ic10`.
 ## Notes
 
 - No status number: `db` is the AC, so writing a status would overwrite its target.
-- `MAX_KPA`/`ON_KPA` = 50/45 MPa (user's choice, 2026-12-02; 20/15 MPa idled an AC whose waste loop runs higher). Lower them for liquid or weak pipes.
+- `MAX_KPA`/`ON_KPA` = 60/55 MPa: just under where a standard gas pipe bursts (about 60795 kPa, 600 atm; from game knowledge, not checked in-game or in the catalog). Lower them for liquid or weaker pipes.
 - The combustion and `PressureOutput2` LogicTypes come from the catalog (wiki); not yet seen working in-game.
 - The catalog lists AC Mode 0 = Idle (stopped), 1 = Active (running). Stopping with Idle is not yet confirmed in-game; if the AC sets `Mode` itself, it may undo the stop.
 
 ## Change history
 
+- 2026-12-06: waste limit raised from 50000/45000 kPa to 60000/55000 kPa: the user wants the AC to run up to the safe limit of the pipes (burst at about 60795 kPa).
 - 2026-12-02: `Setting` is compared within 0.5 K. The catalog types AC `Setting` as integer; if the game rounds 298.15 to 298 the old exact compare rewrote it every tick.
 - 2026-12-02: waste limit raised from 20000/15000 kPa to 50000/45000 kPa: at 20 MPa the AC stayed idle in-game.
 - 2026-12-02: stop with `Mode` = 0 instead of `On` = 0. In-game the AC turned off and never came back on: the chip in the AC's slot stops when the AC is off.

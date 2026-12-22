@@ -1,0 +1,58 @@
+# room_hotter_than_pipe_valve - open a pipe valve when the room is hotter
+# d0=Gas Sensor (room)  d1=Pipe Analyzer  d2=Pipe Digital Valve
+# Valve opens when room is 1C hotter; closes when pipe is 1C hotter; holds between.
+# db Setting: 0=closed 1=open 9=sensor/analyzer missing or bad reading
+
+alias room d0
+alias analyzer d1
+alias valve d2
+alias room_k r0
+alias pipe_k r1
+alias want r2
+alias cur r3
+
+define OPEN_MARGIN_C 1
+define CLOSE_MARGIN_C 1
+
+wait:
+s db Setting 9
+yield
+bdns room wait
+bdns analyzer wait
+bdns valve wait
+
+main:
+yield
+bdns room wait
+bdns analyzer wait
+bdns valve wait
+l room_k room Temperature
+blez room_k fault
+l pipe_k analyzer Error
+bnez pipe_k fault
+l pipe_k analyzer Temperature
+blez pipe_k fault
+ l cur valve On
+move want cur
+add cur pipe_k OPEN_MARGIN_C
+sgt cur room_k cur
+select want cur 1 want
+sub cur pipe_k CLOSE_MARGIN_C
+slt cur room_k cur
+select want cur 0 want
+s valve Lock 0
+beq want cur report
+s valve On want
+report:
+s db Setting want
+j main
+
+fault:
+move want 0
+s valve Lock 0
+l cur valve On
+beq cur want fault_report
+s valve On 0
+fault_report:
+s db Setting 9
+j main

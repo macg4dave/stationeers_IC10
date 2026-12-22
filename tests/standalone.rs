@@ -34,6 +34,29 @@ fn temp(d: &Shared<Device>, c: f64) {
 // ------------------------------------------------------------ heating and cooling
 
 #[test]
+fn room_hotter_than_pipe_valve() {
+    let room = gas_sensor(30.0, 100.0, &[]);
+    let pipe = analyzer(20.0, 100.0, &[]);
+    let valve = switchable(&[("Lock", 1.0)]);
+    let mut c =
+        chip("room_hotter_than_pipe_valve", &[("d0", &room), ("d1", &pipe), ("d2", &valve)]);
+    c.go(4);
+    assert_eq!(valve.get("On"), 1.0, "hotter room opens the valve");
+    c.go(20);
+    assert_eq!(valve.get("On"), 1.0, "valve stays open while room remains hotter");
+    assert_eq!(valve.get("Lock"), 0.0, "valve is unlocked before opening");
+    temp(&room, 20.5);
+    c.go(4);
+    assert_eq!(valve.get("On"), 1.0, "margin holds the valve open");
+    temp(&room, 18.0);
+    c.go(4);
+    assert_eq!(valve.get("On"), 0.0, "pipe hotter by the margin closes the valve");
+    pipe.set("Error", 1.0);
+    c.go(4);
+    assert_eq!((valve.get("On"), c.status()), (0.0, 9.0), "analyzer error closes valve");
+}
+
+#[test]
 fn pipe_heater_hold_20c() {
     let (pa, h) = (analyzer(25.0, 100.0, &[]), switchable(&[]));
     let mut c = chip("pipe_heater_hold_20c", &[("d0", &pa), ("d1", &h)]);
@@ -124,10 +147,11 @@ fn air_conditioner_hold_25c_waste_and_fire() {
     for (kpa, want, why) in [
         (1000.0, 1.0, "normal waste pressure runs"),
         (21000.0, 1.0, "20 MPa waste pipe still runs"),
-        (51000.0, 0.0, "waste pipe over 50000 kPa idles the AC"),
-        (47000.0, 0.0, "45000..50000 kPa band holds idle"),
-        (44000.0, 1.0, "active again below 45000 kPa"),
-        (47000.0, 1.0, "45000..50000 kPa band holds active"),
+        (51000.0, 1.0, "50 MPa waste pipe still runs"),
+        (61000.0, 0.0, "waste pipe over 60000 kPa (near pipe burst) idles the AC"),
+        (57000.0, 0.0, "55000..60000 kPa band holds idle"),
+        (54000.0, 1.0, "active again below 55000 kPa"),
+        (57000.0, 1.0, "55000..60000 kPa band holds active"),
     ] {
         ac.set("PressureOutput2", kpa);
         c.go(4);

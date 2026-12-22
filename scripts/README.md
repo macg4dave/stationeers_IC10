@@ -42,6 +42,7 @@ in `tests/standalone.rs` passes (simulated, not an in-game test).
 
 | Script | What it does | Targeting | Sim |
 | --- | --- | --- | --- |
+| `room_hotter_than_pipe_valve/` | Opens a Pipe Digital Valve when room temperature is above pipe temperature | Pins | yes |
 | `pipe_valves_open_when_cold/` | Valves named `cold`: open below 10 °C, close above 30 °C | Names | yes |
 | `liquid_valves_open_when_cold/` | Every Liquid Digital Valve: open below 20 °C, close above 30 °C | Prefab | yes |
 | `phase_change_cooling_valve/` | Valves named `cold`: open above 30 °C, close below 28 °C | Names | yes |

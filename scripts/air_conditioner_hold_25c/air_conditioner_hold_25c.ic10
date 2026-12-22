@@ -14,8 +14,8 @@ alias kpa r4
 define TARGET_C 25
 define MODE_ACTIVE 1
 define MODE_IDLE 0
-define MAX_KPA 50000
-define ON_KPA 45000
+define MAX_KPA 60000
+define ON_KPA 55000
 
 add target TARGET_C 273.15
 
