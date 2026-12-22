@@ -41,19 +41,76 @@ fn room_hotter_than_pipe_valve() {
     let mut c =
         chip("room_hotter_than_pipe_valve", &[("d0", &room), ("d1", &pipe), ("d2", &valve)]);
     c.go(4);
-    assert_eq!(valve.get("On"), 1.0, "hotter room opens the valve");
+    assert_eq!(
+        (valve.get("On"), valve.get("Lock"), c.status()),
+        (1.0, 0.0, 1.0),
+        "hotter room unlocks and opens the valve"
+    );
+    let on_writes = valve.writes_of("On").len();
+    let lock_writes = valve.writes_of("Lock").len();
     c.go(20);
     assert_eq!(valve.get("On"), 1.0, "valve stays open while room remains hotter");
-    assert_eq!(valve.get("Lock"), 0.0, "valve is unlocked before opening");
-    temp(&room, 20.5);
+    assert_eq!(
+        (valve.writes_of("On").len(), valve.writes_of("Lock").len()),
+        (on_writes, lock_writes),
+        "no repeated On/Lock writes once settled"
+    );
+    for (r_c, p_c, want, why) in [
+        (21.5, 20.0, 1.0, "1..2C band holds open while cooling"),
+        (20.5, 20.0, 0.0, "closes when within 1C of pipe temperature"),
+        (18.0, 20.0, 0.0, "stays closed when pipe is hotter than room"),
+        (21.5, 20.0, 0.0, "1..2C band holds closed while warming"),
+        (22.5, 20.0, 1.0, "reopens once room is >2C hotter than pipe"),
+        (-10.0, -30.0, 1.0, "sub-zero Kelvin: warmer room opens valve"),
+        (-30.0, -10.0, 0.0, "sub-zero Kelvin: hotter pipe closes valve"),
+    ] {
+        temp(&room, r_c);
+        temp(&pipe, p_c);
+        c.go(4);
+        assert_eq!((valve.get("On"), c.status()), (want, want), "{why}");
+    }
+    temp(&room, 30.0);
+    temp(&pipe, 20.0);
     c.go(4);
-    assert_eq!(valve.get("On"), 1.0, "margin holds the valve open");
-    temp(&room, 18.0);
-    c.go(4);
-    assert_eq!(valve.get("On"), 0.0, "pipe hotter by the margin closes the valve");
+    assert_eq!(valve.get("On"), 1.0, "reopens before fault checks");
     pipe.set("Error", 1.0);
     c.go(4);
     assert_eq!((valve.get("On"), c.status()), (0.0, 9.0), "analyzer error closes valve");
+    pipe.set("Error", 0.0);
+    c.go(4);
+    assert_eq!((valve.get("On"), c.status()), (1.0, 1.0), "recovers after analyzer error clears");
+    pipe.set("On", 0.0);
+    c.go(1);
+    assert_eq!(
+        (valve.get("On"), pipe.get("On"), c.status()),
+        (0.0, 1.0, 9.0),
+        "switched-off analyzer closes valve and turns analyzer on"
+    );
+    c.go(4);
+    assert_eq!((valve.get("On"), c.status()), (1.0, 1.0), "recovers once analyzer is on");
+    pipe.set("Temperature", 0.0);
+    c.go(4);
+    assert_eq!((valve.get("On"), c.status()), (0.0, 9.0), "empty pipe closes valve");
+    temp(&pipe, 20.0);
+    c.go(4);
+    assert_eq!(valve.get("On"), 1.0, "reopens when pipe has gas again");
+    room.set("Temperature", 0.0);
+    c.go(4);
+    assert_eq!((valve.get("On"), c.status()), (0.0, 9.0), "vacuum room closes valve");
+
+    // Missing sensor closes an open valve without halting; missing valve does not halt.
+    let open_valve = switchable(&[("On", 1.0)]);
+    let mut missing_sensor =
+        chip("room_hotter_than_pipe_valve", &[("d1", &pipe), ("d2", &open_valve)]);
+    missing_sensor.go(4);
+    assert_eq!(
+        (open_valve.get("On"), missing_sensor.status()),
+        (0.0, 9.0),
+        "missing sensor closes open valve and reports 9"
+    );
+    let mut missing_valve = chip("room_hotter_than_pipe_valve", &[("d0", &room), ("d1", &pipe)]);
+    missing_valve.go(4);
+    assert_eq!(missing_valve.status(), 9.0, "missing valve reports 9 without halting");
 }
 
 #[test]
