@@ -1,74 +1,57 @@
 # room_hotter_than_pipe_valve - open a pipe valve when the room is hotter
 # d0=Gas Sensor (room)  d1=Pipe Analyzer  d2=Pipe Digital Valve
-# Opens when room > pipe + 2C; closes when room < pipe + 1C; holds in between.
-# Fault, empty room/pipe, or missing device => valve closed.
-# db Setting: 0=closed 1=open 9=sensor/analyzer missing or bad reading
+# Valve ON when room > pipe + 1C, OFF when pipe >= room; holds in between.
+# Bad reading (Error/empty): status 9 at once, valve OFF after 3 s of it.
+# db Setting: 0=valve closed 1=valve open 9=fault/device missing
 
 alias room d0
 alias analyzer d1
 alias valve d2
 alias room_k r0
-alias pipe_k r1
-alias diff r2
-alias want r3
-alias cur r4
+alias diff r1
+alias want r2
+alias cur r3
+alias bad r4
 
-define OPEN_ABOVE_C 2
-define CLOSE_BELOW_C 1
+define OPEN_ABOVE_C 1
+define CLOSE_BELOW_C 0
+define FAULT_TICKS 6
 
 wait:
-bdns room wait_missing
-bdns analyzer wait_missing
-bdns valve wait_missing
-l want valve On
-j main
-
-wait_missing:
 s db Setting 9
-bdns valve wait_yield
-move want 0
-jal set_valve
-wait_yield:
 yield
-j wait
+bdns room wait
+bdns analyzer wait
+bdns valve wait
+l want valve On
 
 main:
 yield
 bdns room wait
 bdns analyzer wait
 bdns valve wait
-l cur analyzer On
-beqz cur analyzer_off
 l cur analyzer Error
 bnez cur fault
 l room_k room Temperature
 blez room_k fault
-l pipe_k analyzer Temperature
-blez pipe_k fault
-sub diff room_k pipe_k
+l diff analyzer Temperature
+blez diff fault
+sub diff room_k diff
+move bad 0
 sgt cur diff OPEN_ABOVE_C
 select want cur 1 want
 slt cur diff CLOSE_BELOW_C
 select want cur 0 want
-jal set_valve
 s db Setting want
-j main
-
-analyzer_off:
-s analyzer On 1
-fault:
-move want 0
-jal set_valve
-s db Setting 9
-j main
-
-set_valve:
-l cur valve Lock
-beqz cur unlocked
-s valve Lock 0
-unlocked:
+apply:
 l cur valve On
-beq cur want set_done
+beq cur want main
 s valve On want
-set_done:
-j ra
+j main
+
+fault:
+s db Setting 9
+add bad bad 1
+blt bad FAULT_TICKS main
+move want 0
+j apply

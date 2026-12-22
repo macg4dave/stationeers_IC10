@@ -1,6 +1,6 @@
 # room_hotter_than_pipe_valve
 
-Opens a Pipe Digital Valve while a room is warmer than the gas in a pipe.
+Opens a **Pipe Digital Valve** while a room is warmer than the gas in a pipe.
 
 ## Pins
 
@@ -12,13 +12,14 @@ Opens a Pipe Digital Valve while a room is warmer than the gas in a pipe.
 
 ## What it does
 
-- Opens the valve when the room is more than 2 °C hotter than the pipe (`room - pipe > 2 °C`).
-- Closes the valve when the room is less than 1 °C hotter than the pipe (`room - pipe < 1 °C`), including when temperatures equalize or the pipe is hotter.
-- Holds the current valve state inside the 1–2 °C band to prevent rapid switching.
-- Unlocks the valve if locked (`Lock = 0`) and only writes `Lock`/`On` when they differ.
-- If the Pipe Analyzer is switched off (`On = 0`), switches it on and holds the valve closed until a valid reading arrives.
-- Closes the valve and reports `9` for a missing device, empty room/pipe (`Temperature <= 0`), or analyzer error.
-- Compares `room - pipe` directly in Kelvin (1 K = 1 °C), so it works at any temperature including below 0 °C.
+- Valve ON when the room is more than 1 °C warmer than the pipe (`room - pipe > 1`).
+- Valve OFF as soon as the pipe is as warm as the room (`room - pipe < 0`).
+- Between the two it leaves the valve as it is (hysteresis), so it does not flap.
+- Reads `valve On` first and writes only when it changes.
+- Analyzer `Error`, empty pipe or vacuum room (`Temperature <= 0`): status `9` at once,
+  valve left alone; valve OFF only if the bad reading lasts 3 s (`FAULT_TICKS = 6`).
+- Missing device: chip waits with status `9` instead of halting.
+- Compares in Kelvin (1 K = 1 °C), so it works below 0 °C too.
 
 ## Settings
 
@@ -26,10 +27,11 @@ Edit the `define` lines at the top of `room_hotter_than_pipe_valve.ic10`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `OPEN_ABOVE_C` | `2` | Open when `room - pipe` exceeds this (°C) |
-| `CLOSE_BELOW_C` | `1` | Close when `room - pipe` drops below this (°C) |
+| `OPEN_ABOVE_C` | `1` | Open when `room - pipe` is above this (°C) |
+| `CLOSE_BELOW_C` | `0` | Close when `room - pipe` is below this (°C) |
+| `FAULT_TICKS` | `6` | Ticks (2 per second) a bad reading must last before the valve closes |
 
-Keep `OPEN_ABOVE_C > CLOSE_BELOW_C >= 0` so the valve has hysteresis and still closes before the pipe becomes hotter than the room.
+Keep `OPEN_ABOVE_C > CLOSE_BELOW_C`.
 
 ## Status (IC Housing `Setting`)
 
@@ -37,22 +39,32 @@ Keep `OPEN_ABOVE_C > CLOSE_BELOW_C >= 0` so the valve has hysteresis and still c
 | --- | --- |
 | `0` | valve closed |
 | `1` | valve open |
-| `9` | device missing or bad reading |
+| `9` | fault or device missing |
 
 ## Setup
 
-1. Connect the IC Housing, Gas Sensor, Pipe Analyzer and Pipe Digital Valve to one data network.
-2. Assign the devices to `d0`, `d1` and `d2` as listed above.
-3. Paste `room_hotter_than_pipe_valve.ic10` into the IC Housing.
+1. Build the devices and connect them, the IC Housing and power to one data network.
+2. Make sure the Pipe Analyzer is switched on and the Pipe Digital Valve is unlocked.
+3. In the IC Housing screen, set each pin as listed above.
+4. Paste `room_hotter_than_pipe_valve.ic10` into the chip and run it.
 
 ## Notes
 
-- Device notes: `docs/usage/gas_sensor.md`, `docs/usage/pipe_analyzer.md`, `docs/usage/pipe_digital_valve.md`.
+- Put the Pipe Analyzer on the pipe whose gas you are comparing with the room. If the
+  status flashes `9` whenever the valve opens, the analyzer is seeing an empty or
+  erroring pipe at that moment: check where it sits.
+- Device notes: `docs/usage/gas_sensor.md`, `docs/usage/pipe_analyzer.md`,
+  `docs/usage/pipe_digital_valve.md`.
 - Static and simulated checks do not replace an in-game test.
 
 ## Change history
 
-- 2026-12-22: fixed comparison logic (previous draft opened whenever `|room - pipe| > 1 °C`, including when the pipe was hotter, and had no hysteresis; earlier commit clobbered `cur` before read-before-write and required the pipe to exceed room temperature to close). Added 1–2 °C hysteresis (`OPEN_ABOVE_C`/`CLOSE_BELOW_C`), read-before-write `Lock` unlock, switched-off analyzer recovery, and valve closure on missing sensor/analyzer.
+- 2026-12-22: rewritten from scratch in the `pipe_valve_open_when_methane` style.
+  Earlier drafts flapped in-game (on/off every second, then open ~1 s every 10 s). The
+  likely cause, simulated: one bad reading right after the valve opened closed it at
+  once. Now a bad reading must last 3 s before the valve closes. The 10 s hold timer
+  from the last draft is gone; the valve follows the temperatures straight away, with
+  the 0–1 °C band against flapping.
 
 ## Status
 
