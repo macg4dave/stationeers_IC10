@@ -114,6 +114,57 @@ fn pipe_heater_hold_20c() {
 }
 
 #[test]
+fn liquid_pipe_heaters_hold_100c() {
+    let lpa = analyzer(101.0, 100.0, &[]);
+    let heater = |on: f64| share(Device::new(&[("On", on)]).prefab("StructureLiquidPipeHeater"));
+    let (a, b, other) = (heater(0.0), heater(1.0), switchable(&[]));
+    let mut c = chip("liquid_pipe_heaters_hold_100c", &[("d0", &lpa)]).net(&a).net(&b).net(&other);
+    let on = || [a.get("On"), b.get("On")];
+    c.go(4);
+    assert_eq!(
+        (on(), c.status()),
+        ([1.0, 1.0], 1.0),
+        "startup in band holds ON when any heater is on"
+    );
+    let settled = a.writes_of("On").len();
+    c.go(10);
+    assert_eq!(a.writes_of("On").len(), settled, "no repeated On writes once settled");
+    for (t, want, why) in [
+        (103.0, 0.0, "above 102C turns all heaters off"),
+        (101.0, 0.0, "100..102C band holds off"),
+        (99.0, 1.0, "below 100C turns all heaters on"),
+        (101.0, 1.0, "100..102C band holds on"),
+    ] {
+        temp(&lpa, t);
+        c.go(4);
+        assert_eq!((on(), c.status()), ([want, want], want), "{why}");
+    }
+    a.set("On", 0.0);
+    c.go(4);
+    assert_eq!(on(), [1.0, 1.0], "a heater switched off by hand is turned back on");
+    lpa.set("Error", 1.0);
+    c.go(4);
+    assert_eq!((on(), c.status()), ([0.0, 0.0], 9.0), "analyzer error forces OFF");
+    lpa.set("Error", 0.0);
+    temp(&lpa, 95.0);
+    c.go(4);
+    assert_eq!((on(), c.status()), ([1.0, 1.0], 1.0), "recovers after analyzer error clears");
+    lpa.set("Temperature", 0.0);
+    c.go(4);
+    assert_eq!((on(), c.status()), ([0.0, 0.0], 9.0), "empty pipe forces OFF");
+    assert!(other.writes_of("On").is_empty(), "other devices are left alone");
+
+    let h = heater(1.0);
+    let mut missing = chip("liquid_pipe_heaters_hold_100c", &[]).net(&h);
+    missing.go(4);
+    assert_eq!(
+        (h.get("On"), missing.status()),
+        (0.0, 9.0),
+        "missing analyzer forces OFF without halting"
+    );
+}
+
+#[test]
 fn room_heater_hold_20c() {
     let s = gas_sensor(15.0, 100.0, &[]);
     let heater = |on: f64| share(Device::new(&[("On", on)]).prefab("StructureWallHeater"));
