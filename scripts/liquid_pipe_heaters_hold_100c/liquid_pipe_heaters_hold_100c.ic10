@@ -1,8 +1,8 @@
 # liquid_pipe_heaters_hold_100c - every Liquid Pipe Heater holds liquid near 100C
 # d0=Liquid Pipe Analyzer. Every Liquid Pipe Heater on the data network is driven.
-# Heaters ON below 100C, OFF above 102C, hold in between.
-# Analyzer Error, empty pipe or missing device => heaters OFF.
-# db Setting: 0=heaters off 1=heaters on 9=fault/device missing
+# Heaters ON below 100C, OFF above 102C, hold in between (only when liquid >= 1 L).
+# Below 1 L, analyzer Error, empty pipe or missing device => heaters OFF.
+# db Setting: 0=heaters off 1=heaters on 2=low liquid (<1L) 9=fault/missing
 
 alias liquid d0
 alias tc r0
@@ -11,6 +11,7 @@ alias cur r2
 
 define HEAT_ON_BELOW_C 100
 define HEAT_OFF_ABOVE_C 102
+define MIN_LIQUID_L 1
 define HEATER_HASH -287495560
 
 init:
@@ -31,6 +32,8 @@ yield
 bdns liquid wait
 l cur liquid Error
 bnez cur fault
+l cur liquid VolumeOfLiquid
+blt cur MIN_LIQUID_L low_liquid
 l tc liquid Temperature
 blez tc fault
 sub tc tc 273.15
@@ -40,6 +43,12 @@ sgt cur tc HEAT_OFF_ABOVE_C
 select want cur 0 want
 jal set
 s db Setting want
+j main
+
+low_liquid:
+move want 0
+jal set
+s db Setting 2
 j main
 
 fault:

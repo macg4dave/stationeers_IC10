@@ -115,7 +115,7 @@ fn pipe_heater_hold_20c() {
 
 #[test]
 fn liquid_pipe_heaters_hold_100c() {
-    let lpa = analyzer(101.0, 100.0, &[]);
+    let lpa = analyzer(101.0, 100.0, &[("VolumeOfLiquid", 5.0)]);
     let heater = |on: f64| share(Device::new(&[("On", on)]).prefab("StructureLiquidPipeHeater"));
     let (a, b, other) = (heater(0.0), heater(1.0), switchable(&[]));
     let mut c = chip("liquid_pipe_heaters_hold_100c", &[("d0", &lpa)]).net(&a).net(&b).net(&other);
@@ -142,6 +142,13 @@ fn liquid_pipe_heaters_hold_100c() {
     a.set("On", 0.0);
     c.go(4);
     assert_eq!(on(), [1.0, 1.0], "a heater switched off by hand is turned back on");
+    lpa.set("VolumeOfLiquid", 0.9);
+    temp(&lpa, 95.0);
+    c.go(4);
+    assert_eq!((on(), c.status()), ([0.0, 0.0], 2.0), "below 1 L liquid forces OFF");
+    lpa.set("VolumeOfLiquid", 1.0);
+    c.go(4);
+    assert_eq!((on(), c.status()), ([1.0, 1.0], 1.0), "at 1 L liquid heats when cold");
     lpa.set("Error", 1.0);
     c.go(4);
     assert_eq!((on(), c.status()), ([0.0, 0.0], 9.0), "analyzer error forces OFF");
